@@ -1,8 +1,27 @@
 import json
+import logging
 import subprocess
 from pathlib import Path
 
 from datasets import load_dataset
+
+logger = logging.getLogger(__name__)
+
+# Repo-specific install commands (run after git checkout, before agent starts)
+REPO_INSTALL_COMMANDS = {
+    "django/django": ["pip", "install", "-e", ".", "-q"],
+    "sympy/sympy": ["pip", "install", "-e", ".", "-q"],
+    "scikit-learn/scikit-learn": ["pip", "install", "-e", ".", "-q", "--no-build-isolation"],
+    "matplotlib/matplotlib": ["pip", "install", "-e", ".", "-q"],
+    "pytest-dev/pytest": ["pip", "install", "-e", ".", "-q"],
+    "sphinx-doc/sphinx": ["pip", "install", "-e", ".[test]", "-q"],
+    "pallets/flask": ["pip", "install", "-e", ".", "-q"],
+    "psf/requests": ["pip", "install", "-e", ".", "-q"],
+    "astropy/astropy": ["pip", "install", "-e", ".", "-q"],
+    "pylint-dev/pylint": ["pip", "install", "-e", ".", "-q"],
+    "pydata/xarray": ["pip", "install", "-e", ".", "-q"],
+    "mwaskom/seaborn": ["pip", "install", "-e", ".", "-q"],
+}
 
 
 def load_instances(
@@ -37,12 +56,25 @@ def setup_repo(instance: dict, workdir: str) -> str:
     subprocess.run(["git", "clean", "-fdx", "--quiet"], cwd=repo_dir, check=True, timeout=60,
                     capture_output=True)
 
+    # Install repo dependencies
+    install_cmd = REPO_INSTALL_COMMANDS.get(repo)
+    if install_cmd:
+        logger.info(f"Installing {repo}...")
+        result = subprocess.run(
+            install_cmd, cwd=repo_dir, capture_output=True, text=True, timeout=300,
+        )
+        if result.returncode != 0:
+            logger.warning(f"Install failed (non-fatal): {result.stderr[:200]}")
+        else:
+            logger.info(f"Install complete for {repo}")
+
     return str(repo_dir)
 
 
 def extract_patch(repo_path: str) -> str:
+    """Extract git diff, excluding test files."""
     result = subprocess.run(
-        ["git", "diff", "HEAD"],
+        ["git", "diff", "HEAD", "--", ".", ":!tests/", ":!test/", ":!testing/"],
         cwd=repo_path,
         capture_output=True,
         text=True,

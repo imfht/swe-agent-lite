@@ -77,7 +77,7 @@ ALL_TOOLS = [BASH_TOOL, READ_FILE_TOOL, EDIT_FILE_TOOL, SEARCH_CODE_TOOL]
 # ── Tool Implementations ──────────────────────────────────────────────────
 
 
-def execute_bash(command: str, cwd: str, timeout: int = 120, max_output: int = 16000) -> str:
+def execute_bash(command: str, cwd: str, timeout: int = 120, max_output: int = 8000) -> str:
     try:
         result = subprocess.run(
             command, shell=True, cwd=cwd,
@@ -95,7 +95,7 @@ def execute_bash(command: str, cwd: str, timeout: int = 120, max_output: int = 1
         return f"Error: {e}"
 
 
-def execute_read_file(path: str, cwd: str, offset: int = 1, limit: int = 100, max_output: int = 3000) -> str:
+def execute_read_file(path: str, cwd: str, offset: int = 1, limit: int = 100, max_output: int = 8000) -> str:
     filepath = Path(path) if Path(path).is_absolute() else Path(cwd) / path
     if not filepath.exists():
         return f"Error: File not found: {filepath}"
@@ -186,7 +186,7 @@ def execute_find_files(pattern: str, cwd: str, path: str | None = None, max_resu
 
 
 def execute_search_code(
-    pattern: str, cwd: str, path: str | None = None, include: str | None = None, max_output: int = 16000
+    pattern: str, cwd: str, path: str | None = None, include: str | None = None, max_output: int = 8000
 ) -> str:
     search_path = path or cwd
     if not Path(search_path).is_absolute():

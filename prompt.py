@@ -7,9 +7,15 @@ Working directory: {repo_path}
 {hints_section}{test_section}
 ## Test Commands
 {test_cmd_section}
+
+## Important
+- The test(s) listed above may NOT exist in the repo yet. They will be added by the evaluation harness. Do NOT create or modify any test files.
+- The environment is already set up. Do NOT run pip install.
+- ONLY modify source code files to fix the bug.
+
 ## Rules
 - Make the SMALLEST fix. Do NOT modify tests. Do NOT add comments.
-- Workflow: locate code → read it → make minimal edit → run tests to verify.
+- Workflow: use search_code to locate relevant code → read_file to understand it → edit_file to make minimal fix → bash to run tests to verify.
 - When done and verified, give a brief summary without calling more tools.
 """
 

@@ -15,7 +15,7 @@ class Agent:
         system_prompt: str,
         cwd: str,
         max_steps: int = 40,
-        context_token_limit: int = 24000,
+        context_token_limit: int = 28000,
         logger: logging.Logger | None = None,
     ):
         self.llm = llm
@@ -25,7 +25,8 @@ class Agent:
         self.logger = logger or logging.getLogger(__name__)
         self.messages: list[dict] = [{"role": "system", "content": system_prompt}]
         self.step = 0
-        self._last_tool_calls: list[str] = []  # for loop detection
+        self._last_tool_calls: list[str] = []
+        self._last_prompt_tokens: int = 0  # real token count from LLM
 
     def _call_llm_with_retry(self, max_retries: int = 3) -> dict:
         for attempt in range(max_retries):
@@ -33,7 +34,7 @@ class Agent:
                 return self.llm.chat(self.messages, ALL_TOOLS)
             except BadRequestError as e:
                 if "exceed" in str(e).lower() and "context" in str(e).lower():
-                    self.logger.warning(f"Context overflow (attempt {attempt + 1}), trimming messages...")
+                    self.logger.warning(f"Context overflow (attempt {attempt + 1}), trimming...")
                     self._force_trim()
                     if attempt < max_retries - 1:
                         time.sleep(2)
@@ -58,6 +59,14 @@ class Agent:
 
             response = self._call_llm_with_retry()
 
+            # Track real token usage for better trimming decisions
+            if response["usage"]:
+                self._last_prompt_tokens = response["usage"]["prompt_tokens"]
+                self.logger.debug(
+                    f"Tokens: prompt={response['usage']['prompt_tokens']}, "
+                    f"completion={response['usage']['completion_tokens']}"
+                )
+
             # Log thinking
             if response["reasoning_content"]:
                 self.logger.debug(f"Thinking: {response['reasoning_content'][:500]}")
@@ -69,13 +78,6 @@ class Agent:
             # Build and append assistant message
             assistant_msg = build_assistant_message(response)
             self.messages.append(assistant_msg)
-
-            # Log usage
-            if response["usage"]:
-                self.logger.debug(
-                    f"Tokens: prompt={response['usage']['prompt_tokens']}, "
-                    f"completion={response['usage']['completion_tokens']}"
-                )
 
             # No tool calls = agent is done
             if not response["tool_calls"]:
@@ -122,6 +124,9 @@ class Agent:
         )
 
     def _estimate_tokens(self) -> int:
+        """Use real token count if available, otherwise estimate from char count."""
+        if self._last_prompt_tokens > 0:
+            return self._last_prompt_tokens
         return sum(
             len(str(m.get("content", ""))) // 4
             + len(str(m.get("reasoning_content", ""))) // 4
@@ -129,25 +134,47 @@ class Agent:
         )
 
     def _trim_messages(self):
-        estimated_tokens = self._estimate_tokens()
-        if estimated_tokens < self.context_token_limit:
+        token_count = self._estimate_tokens()
+        if token_count < self.context_token_limit:
             return
-        self._do_trim(keep_recent=20)
+        self.logger.warning(f"Token count {token_count} exceeds limit {self.context_token_limit}, compressing...")
+        self._compress_old_messages()
 
     def _force_trim(self):
         """Aggressive trim when context overflow error occurs."""
-        # Also strip reasoning_content from old messages to save tokens
         for m in self.messages[2:]:
             if "reasoning_content" in m:
                 del m["reasoning_content"]
-        self._do_trim(keep_recent=10)
+        self._compress_old_messages(keep_recent=8)
+        # If still too large, hard trim
+        if len(self.messages) > 12:
+            self.messages = self.messages[:2] + self.messages[-8:]
+            self.logger.warning(f"Hard trimmed to {len(self.messages)} messages")
 
-    def _do_trim(self, keep_recent: int = 20):
+    def _compress_old_messages(self, keep_recent: int = 16):
+        """Compress old tool results to one-line summaries instead of deleting them."""
         if len(self.messages) <= keep_recent + 2:
             return
-        removed = len(self.messages) - keep_recent - 2
-        self.messages = self.messages[:2] + self.messages[-(keep_recent):]
-        self.logger.warning(
-            f"Trimmed {removed} old messages. "
-            f"Now {len(self.messages)} messages, ~{self._estimate_tokens()} estimated tokens."
-        )
+
+        compress_end = len(self.messages) - keep_recent
+        compressed = 0
+
+        for i in range(2, compress_end):
+            msg = self.messages[i]
+
+            # Compress tool result messages
+            if msg["role"] == "tool" and len(msg.get("content", "")) > 200:
+                content = msg["content"]
+                # Create a short summary
+                first_line = content.split("\n")[0][:150]
+                msg["content"] = f"[compressed] {first_line}"
+                compressed += 1
+
+            # Strip reasoning_content from old assistant messages
+            if msg["role"] == "assistant" and "reasoning_content" in msg:
+                del msg["reasoning_content"]
+                compressed += 1
+
+        if compressed > 0:
+            self.logger.info(f"Compressed {compressed} old messages (keeping last {keep_recent} intact)")
+            self._last_prompt_tokens = 0  # reset so next call gets fresh count
