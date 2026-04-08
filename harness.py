@@ -9,18 +9,18 @@ logger = logging.getLogger(__name__)
 
 # Repo-specific install commands (run after git checkout, before agent starts)
 REPO_INSTALL_COMMANDS = {
-    "django/django": ["pip", "install", "-e", ".", "-q"],
-    "sympy/sympy": ["pip", "install", "-e", ".", "-q"],
-    "scikit-learn/scikit-learn": ["pip", "install", "-e", ".", "-q", "--no-build-isolation"],
-    "matplotlib/matplotlib": ["pip", "install", "-e", ".", "-q"],
-    "pytest-dev/pytest": ["pip", "install", "-e", ".", "-q"],
-    "sphinx-doc/sphinx": ["pip", "install", "-e", ".[test]", "-q"],
-    "pallets/flask": ["pip", "install", "-e", ".", "-q"],
-    "psf/requests": ["pip", "install", "-e", ".", "-q"],
-    "astropy/astropy": ["pip", "install", "-e", ".", "-q"],
-    "pylint-dev/pylint": ["pip", "install", "-e", ".", "-q"],
-    "pydata/xarray": ["pip", "install", "-e", ".", "-q"],
-    "mwaskom/seaborn": ["pip", "install", "-e", ".", "-q"],
+    "django/django": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "sympy/sympy": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "scikit-learn/scikit-learn": ["pip", "install", "-e", ".", "-q", "--no-build-isolation", "--break-system-packages"],
+    "matplotlib/matplotlib": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "pytest-dev/pytest": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "sphinx-doc/sphinx": ["pip", "install", "-e", ".[test]", "-q", "--break-system-packages"],
+    "pallets/flask": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "psf/requests": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "astropy/astropy": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "pylint-dev/pylint": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "pydata/xarray": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
+    "mwaskom/seaborn": ["pip", "install", "-e", ".", "-q", "--break-system-packages"],
 }
 
 
