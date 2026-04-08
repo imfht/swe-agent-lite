@@ -1,13 +1,14 @@
 import json
 import logging
-from openai import OpenAI
+import time
+from openai import OpenAI, APIConnectionError, APITimeoutError, InternalServerError
 
 logger = logging.getLogger(__name__)
 
 
 class LLMClient:
     def __init__(self, base_url: str, model: str, max_tokens: int, temperature: float):
-        self.client = OpenAI(base_url=base_url, api_key="unused")
+        self.client = OpenAI(base_url=base_url, api_key="unused", timeout=120.0)
         self.model = model
         self.max_tokens = max_tokens
         self.temperature = temperature
@@ -23,7 +24,19 @@ class LLMClient:
             kwargs["tools"] = tools
             kwargs["tool_choice"] = "auto"
 
-        response = self.client.chat.completions.create(**kwargs)
+        # Retry on transient connection errors
+        last_error = None
+        for attempt in range(5):
+            try:
+                response = self.client.chat.completions.create(**kwargs)
+                break
+            except (APIConnectionError, APITimeoutError, InternalServerError) as e:
+                last_error = e
+                wait = min(2 ** attempt, 30)
+                logger.warning(f"LLM request failed (attempt {attempt + 1}/5): {e}. Retrying in {wait}s...")
+                time.sleep(wait)
+        else:
+            raise last_error
         choice = response.choices[0]
         msg = choice.message
 
